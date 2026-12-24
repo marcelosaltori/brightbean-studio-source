@@ -22,7 +22,10 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
-RUN apt-get update \
+# A new value each day: a cached layer would keep packages Debian has since fixed.
+ARG OS_REFRESH=unset
+RUN echo "system packages as of ${OS_REFRESH}" \
+    && apt-get update \
     && apt-get upgrade -y --no-install-recommends \
     && apt-get install -y --no-install-recommends curl ffmpeg libpq5 libexpat1 libpcre2-8-0 perl-base \
     && rm -rf /var/lib/apt/lists/* \
