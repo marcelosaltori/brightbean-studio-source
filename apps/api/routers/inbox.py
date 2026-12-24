@@ -13,6 +13,7 @@ drafts, ``reply_from_inbox`` to actually deliver a reply to the platform.
 
 from __future__ import annotations
 
+import datetime as dt
 import uuid
 
 from django.db.models import QuerySet
@@ -35,6 +36,7 @@ from apps.api.schemas import (
     InboxMessageResponse,
     InboxMessagesListResponse,
     InboxReplyResponse,
+    SetLabelsRequest,
     UpdateReplyRequest,
 )
 from apps.inbox.models import InboxMessage, InboxReply
@@ -43,6 +45,7 @@ from apps.inbox.services import (
     create_reply_draft,
     discard_reply_draft,
     send_reply_now,
+    set_message_labels,
     update_reply_draft,
 )
 
@@ -100,7 +103,11 @@ def list_messages(
     request,
     status: str | None = Query(None),
     message_type: str | None = Query(None),
-    social_account_id: uuid.UUID | None = Query(None),
+    social_account_id: list[uuid.UUID] | None = Query(None),
+    sender_handle: str | None = Query(None),
+    received_after: dt.datetime | None = Query(None),
+    label: str | None = Query(None),
+    labeled: bool | None = Query(None, description="false returns only messages nothing has labelled yet."),
     limit: int = Query(_LIMIT_DEFAULT, ge=1, le=_LIMIT_MAX),
     cursor: str | None = Query(None),
 ):
@@ -122,10 +129,20 @@ def list_messages(
         qs = qs.filter(status=status)
     if message_type:
         qs = qs.filter(message_type=message_type)
-    if social_account_id is not None:
-        if social_account_id not in _allowlisted_account_ids(request):
+    if social_account_id:
+        if not set(social_account_id) <= _allowlisted_account_ids(request):
             raise HttpError(403, "social_account_id is not in this key's allowlist.")
-        qs = qs.filter(social_account_id=social_account_id)
+        qs = qs.filter(social_account_id__in=social_account_id)
+    if sender_handle:
+        qs = qs.filter(sender_handle=sender_handle)
+    if received_after is not None:
+        if received_after.tzinfo is None:
+            raise HttpError(422, "received_after must include a timezone offset.")
+        qs = qs.filter(received_at__gte=received_after)
+    if label:
+        qs = qs.filter(labels__contains=[label])
+    if labeled is not None:
+        qs = qs.filter(labels_updated_at__isnull=not labeled)
     qs = qs.order_by("-received_at", "id")
 
     rows = list(qs[offset : offset + limit + 1])
@@ -145,6 +162,15 @@ def retrieve_message(request, message_id: uuid.UUID):
     _require_perm(request, "use_inbox")
     message = _get_message(request, message_id)
     log_audit_entry(request, action="inbox.read", target_id=message.id, status_code=200)
+    return InboxMessageResponse.from_message(message, include_replies=True)
+
+
+@router.put("/{message_id}/labels", response=InboxMessageResponse, summary="Replace a message's labels")
+def put_labels(request, message_id: uuid.UUID, payload: SetLabelsRequest):
+    enforce_http_rate_limits(request, is_write=True)
+    _require_perm(request, "use_inbox")
+    message = set_message_labels(_get_message(request, message_id), payload.labels)
+    log_audit_entry(request, action="inbox.labels.set", target_id=message.id, status_code=200)
     return InboxMessageResponse.from_message(message, include_replies=True)
 
 

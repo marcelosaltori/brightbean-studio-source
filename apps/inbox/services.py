@@ -51,6 +51,20 @@ class ModerationError(Exception):
 
 
 # ---------------------------------------------------------------------------
+# Labels
+# ---------------------------------------------------------------------------
+
+
+def set_message_labels(message: InboxMessage, labels: list[str]) -> InboxMessage:
+    """Replace the message's labels. An empty list still marks it as labelled."""
+    cleaned = [" ".join(label.split()) for label in labels]
+    message.labels = list(dict.fromkeys(label for label in cleaned if label))
+    message.labels_updated_at = timezone.now()
+    message.save(update_fields=["labels", "labels_updated_at"])
+    return message
+
+
+# ---------------------------------------------------------------------------
 # Platform dispatch (moved from views.py, behaviour unchanged)
 # ---------------------------------------------------------------------------
 

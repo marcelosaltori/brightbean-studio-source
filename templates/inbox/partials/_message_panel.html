@@ -63,8 +63,11 @@
     <div class="flex-1 {% if message.social_account.platform == 'youtube' %}min-h-0{% endif %} overflow-y-auto px-5 py-4">
         <!-- Original message -->
         <div class="bg-stone-50 rounded-xl p-4 mb-4 border border-stone-100">
-            <div class="flex items-center gap-2 mb-2">
+            <div class="flex flex-wrap items-center gap-2 mb-2">
                 <span class="badge-pill badge-type">{{ message.get_message_type_display }}</span>
+                {% for label in message.labels %}
+                <span class="badge-pill badge-label">{{ label }}</span>
+                {% endfor %}
                 {% include "inbox/partials/_sentiment_badge.html" %}
                 {% if sla_config and sla_config.is_active and message.status != 'resolved' and message.status != 'archived' %}
                 {% include "inbox/partials/_sla_badge.html" %}

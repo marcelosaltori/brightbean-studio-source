@@ -92,6 +92,10 @@ class InboxMessage(models.Model):
         blank=True,
         related_name="inbox_messages",
     )
+    # Free-form tags set through the API by an external triage service.
+    # ``labels_updated_at`` stays null until something has labelled the message.
+    labels = models.JSONField(default=list, blank=True)
+    labels_updated_at = models.DateTimeField(null=True, blank=True)
     extra = models.JSONField(default=dict, blank=True)
     received_at = models.DateTimeField(db_index=True)
     created_at = models.DateTimeField(auto_now_add=True)

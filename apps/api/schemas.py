@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import datetime as dt
 import uuid
-from typing import TYPE_CHECKING, Literal
+from typing import TYPE_CHECKING, Annotated, Literal
 
 from ninja import Field, Schema
 from pydantic import field_serializer
@@ -832,6 +832,8 @@ class InboxMessageResponse(Schema):
     sender_handle: str = ""
     body: str
     related_post_id: uuid.UUID | None = None
+    labels: list[str] = Field(default_factory=list)
+    labels_updated_at: dt.datetime | None = Field(None, description="Null until the message has been labelled.")
     received_at: dt.datetime
     created_at: dt.datetime
     replies: list[InboxReplyResponse] = Field(default_factory=list)
@@ -840,7 +842,7 @@ class InboxMessageResponse(Schema):
         description="Platform and reply-window eligibility for REST/MCP. Sending also requires reply_from_inbox permission."
     )
 
-    @field_serializer("received_at", "created_at")
+    @field_serializer("received_at", "created_at", "labels_updated_at")
     def _serialize_dt(self, value: dt.datetime | None) -> str | None:
         return _serialize_utc_z(value)
 
@@ -867,12 +869,20 @@ class InboxMessageResponse(Schema):
             sender_handle=message.sender_handle or "",
             body=message.body or "",
             related_post_id=message.related_post_id,
+            labels=message.labels,
+            labels_updated_at=message.labels_updated_at,
             received_at=message.received_at,
             created_at=message.created_at,
             replies=replies,
             attachments=message.attachments,
             reply_eligibility=reply_eligibility(message),
         )
+
+
+class SetLabelsRequest(Schema):
+    labels: list[Annotated[str, Field(max_length=40)]] = Field(
+        ..., max_length=20, description="Replaces the current labels. An empty list marks the message as labelled."
+    )
 
 
 class InboxMessagesListResponse(Schema):

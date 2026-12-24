@@ -41,7 +41,13 @@
             <span class="text-[11px] text-stone-400 ml-auto flex-shrink-0" title="{{ message.received_at|date:'N j, Y g:i A' }}">{{ message.received_at|timesince }} ago</span>
         </div>
         <p class="inbox-row-preview text-[12px] text-stone-500 truncate leading-snug">{{ message.body|truncatewords:20 }}</p>
-        <div class="flex items-center gap-1.5 mt-1.5">
+        <div class="flex flex-wrap items-center gap-1.5 mt-1.5">
+            <!-- Receiving account -->
+            <span class="text-[11px] font-semibold text-stone-500">{% if message.social_account.account_handle %}@{{ message.social_account.account_handle|cut:"@" }}{% else %}{{ message.social_account.account_name }}{% endif %}</span>
+            <!-- Labels -->
+            {% for label in message.labels %}
+            <span class="badge-pill badge-label">{{ label }}</span>
+            {% endfor %}
             <!-- Type badge -->
             <span class="badge-pill badge-type">{{ message.get_message_type_display }}</span>
             <!-- Status badge -->

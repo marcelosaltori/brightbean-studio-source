@@ -268,6 +268,8 @@ def _action_for_path(method: str, path: str, *, status_code: int) -> str:
                 return f"inbox.reply.update.{status_code}"
             if method == "DELETE":
                 return f"inbox.reply.discard.{status_code}"
+        if path.endswith("/labels"):
+            return f"inbox.labels.set.{status_code}"
         if method == "GET":
             return f"inbox.read.{status_code}"
     if "/mcp" in path:

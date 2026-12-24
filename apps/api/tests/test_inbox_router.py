@@ -217,6 +217,48 @@ class TestListAndRead:
         assert r.status_code == 403
 
 
+@pytest.mark.django_db
+class TestLabels:
+    def test_labelled_messages_leave_the_unlabelled_list(self, api, account, message):
+        older = _message(account, platform_message_id="pm-2", received_at=timezone.now() - timedelta(days=3))
+        r = api.put(
+            f"/api/v1/inbox/{message.id}/labels",
+            data={"labels": ["wants  to buy", "wants to buy", " "]},
+            content_type="application/json",
+        )
+        assert r.status_code == 200, r.content
+        assert r.json()["labels"] == ["wants to buy"]
+        assert r.json()["labels_updated_at"]
+
+        def ids(**params):
+            listed = api.get("/api/v1/inbox/", params)
+            assert listed.status_code == 200, listed.content
+            return {m["id"] for m in listed.json()["messages"]}
+
+        assert ids(labeled="false") == {str(older.id)}
+        assert ids(label="wants to buy") == {str(message.id)}
+        assert ids(received_after=(timezone.now() - timedelta(days=1)).isoformat()) == {str(message.id)}
+        assert ids(sender_handle="ada", social_account_id=[str(account.id)]) == {str(message.id), str(older.id)}
+        assert ids(sender_handle="bob") == set()
+
+        # An empty list still counts as labelled, so nothing is triaged twice.
+        api.put(f"/api/v1/inbox/{older.id}/labels", data={"labels": []}, content_type="application/json")
+        assert ids(labeled="false") == set()
+
+    def test_labels_reject_foreign_accounts_and_long_values(self, api, message, account, other_account):
+        foreign = _message(other_account, platform_message_id="pm-other")
+        body = {"labels": ["x"]}
+        assert (
+            api.put(f"/api/v1/inbox/{foreign.id}/labels", data=body, content_type="application/json").status_code == 404
+        )
+        mixed = api.get("/api/v1/inbox/", {"social_account_id": [str(account.id), str(other_account.id)]})
+        assert mixed.status_code == 403
+        too_long = api.put(
+            f"/api/v1/inbox/{message.id}/labels", data={"labels": ["x" * 41]}, content_type="application/json"
+        )
+        assert too_long.status_code == 422
+
+
 # ---------------------------------------------------------------------------
 # Draft lifecycle
 # ---------------------------------------------------------------------------

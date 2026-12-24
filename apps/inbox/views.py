@@ -133,6 +133,10 @@ def inbox_feed(request, workspace_id):
     if sentiments:
         qs = qs.filter(sentiment__in=sentiments)
 
+    labels = [value for value in request.GET.getlist("label") if value]
+    for label in labels:
+        qs = qs.filter(labels__contains=[label])
+
     date_from = request.GET.get("date_from")
     if date_from:
         qs = qs.filter(received_at__date__gte=date_from)
@@ -161,12 +165,22 @@ def inbox_feed(request, workspace_id):
         connection_status=SocialAccount.ConnectionStatus.CONNECTED,
     )
 
+    label_sets = (
+        InboxMessage.objects.for_workspace(workspace.id)
+        .exclude(labels=[])
+        .order_by()
+        .values_list("labels", flat=True)
+        .distinct()
+    )
+
     context = {
         "workspace": workspace,
+        "label_choices": sorted({label for label_set in label_sets for label in label_set}),
         "inbox_messages": messages,
         "sla_config": sla_config,
         "team_members": team_members,
         "social_accounts": social_accounts,
+        "platform_choices": sorted({(a.platform, a.get_platform_display()) for a in social_accounts}),
         "current_view": view,
         "active_filters": {
             "platform": platforms,
@@ -175,6 +189,7 @@ def inbox_feed(request, workspace_id):
             "status": statuses,
             "assigned": assigned,
             "sentiment": sentiments,
+            "label": labels,
             "date_from": date_from,
             "date_to": date_to,
             "q": q,
